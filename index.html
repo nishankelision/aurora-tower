@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AURORA · Find your floor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1118'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M16 9v14' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+<meta name="description" content="An interactive 3D tower: pick a floor, fly in through the glass and see the view.">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body class="loading">
+
+<canvas id="gl"></canvas>
+
+<header class="bar">
+  <div class="left">
+    <button class="back pill glass btn-white" id="back">← Tower view</button>
+    <button class="restart pill glass btn-white" id="restart">↺ Replay</button>
+  </div>
+  <div class="brand" id="brand"><span class="mark"></span>AURORA</div>
+  <button class="register pill glass btn-blue" id="register">Enquire</button>
+</header>
+
+<aside class="panel glass" id="panel">
+  <h1>Find<br>your floor</h1>
+  <p class="lead">Hover the tower to preview each level, then step inside for a look around.</p>
+  <div class="level"><small>Level</small><span class="num" id="num">15</span></div>
+  <div class="unit" id="unit">3-bed residence with study</div>
+  <div class="meta" id="meta"></div>
+  <button class="enter pill btn-blue" id="enter">Enter level 15</button>
+</aside>
+
+<!-- floor tag that follows the hovered floor -->
+<div class="ftag" id="ftag"><i></i><b id="ftag-n">15</b></div>
+
+<div class="caption glass" id="cap-esterno"><small>AURORA</small><h2 class="lvl">Level 15</h2></div>
+<div class="caption glass" id="cap-interno"><small class="lvl">Level 15</small><h2>Living Room</h2></div>
+<div class="caption glass" id="cap-bagno"><small class="lvl">Level 15</small><h2>Bathroom</h2></div>
+
+<div class="caption glass" id="cap-letto"><small class="lvl">Level 15</small><h2>Bedroom</h2></div>
+
+<button class="spot pill glass btn-blue" id="spot-in"><i></i><span>Living Room</span></button>
+<button class="spot pill glass btn-white" id="spot-bagno"><i></i><span>Bathroom</span></button>
+<button class="spot pill glass btn-white" id="spot-letto"><i></i><span>Bedroom</span></button>
+
+<button class="tolive pill glass btn-white" id="to-living">← Living Room</button>
+<button class="theme pill glass" id="theme" aria-label="Change time of day">🌇 Dusk</button>
+
+<div class="finale" id="finale"><div><h3 id="finale-logo">AURORA</h3><p id="finale-sub">DUBAI MARINA</p></div></div>
+
+<div class="toast glass" id="toast">Thanks — this is a demo, nothing was sent.</div>
+
+<div class="veil" id="veil"></div>
+<div class="loader" id="loader" role="status" aria-live="polite">
+  <p>Preparing the tower</p>
+  <b><span id="pct">0</span><small>%</small></b>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
