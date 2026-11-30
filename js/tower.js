@@ -84,13 +84,19 @@ export function buildSurroundings(scene, M) {
 /** the tower itself. Returns the per-floor hover volumes. */
 export function buildTower(scene, M) {
   const tower = new THREE.Group(); scene.add(tower);
-  const glow = [], glazing = [];
+  const glow = [], glazing = [], litByFloor = {};
   const r = rng(33);
   const paneMats = Array.from({ length: 4 }, (_, i) => {
     const { map, alpha } = glassPaneTex(400 + i);
     const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map, alphaMap: alpha, roughness: .03, metalness: .1, transparent: true, opacity: 1, depthWrite: false });
     registerEnv(m, 1.8); return m;
   });
+  // same material type and maps as the panes (so no extra shader), just without blinds: used on the floor you visit
+  const clearPane = (() => {
+    const { map, alpha } = glassPaneTex(499, false);
+    const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map, alphaMap: alpha, roughness: .03, metalness: .1, transparent: true, opacity: 1, depthWrite: false });
+    registerEnv(m, 1.8); return m;
+  })();
 
   // solid back and left walls so the rooms read as rooms
   box(W + .6, TOP, .4, M.concrete, 0, TOP / 2, -D / 2 - .1, tower);
@@ -122,11 +128,13 @@ export function buildTower(scene, M) {
     box(W * .68, .03, 2.9, M.warmGlow, 0, y0 - .005, D / 2 + 1.9, tower, false);               // under-light
 
     // lit rooms behind the glass (the chosen floor stays dark until you arrive)
-    if (n !== ACTIVE) {
+    litByFloor[n] = [];
+    {
       const bays = 2 + Math.floor(r() * 3);
       for (let j = 0; j < bays; j++) {
         const b = Math.floor(r() * 8), mat = [M.lit1, M.lit2, M.lit3][Math.floor(r() * 3)];
-        box(W / 8 - .35, bodyH - 1.2, .02, mat, -W / 2 + (W / 8) * (b + .5), y0 + SLAB + .95 + (bodyH - 1.2) / 2, D / 2 - .7, tower, false);
+        const p = box(W / 8 - .35, bodyH - 1.2, .02, mat, -W / 2 + (W / 8) * (b + .5), y0 + SLAB + .95 + (bodyH - 1.2) / 2, D / 2 - .7, tower, false);
+        p.visible = n !== ACTIVE; litByFloor[n].push(p);
       }
     }
 
@@ -152,5 +160,5 @@ export function buildTower(scene, M) {
   for (const x of [-5.6, 5.6]) box(.3, 3.0, .3, M.concrete, x, 1.5, D / 2 + 6.4, tower);
   box(3.4, 2.5, .12, M.lit1, 0, 1.3, D / 2 + .2, tower, false);                                  // lit lobby door
 
-  return { glow, beacon, glazing };
+  return { glow, beacon, glazing, litByFloor, clearPane };
 }

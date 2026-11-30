@@ -78,7 +78,7 @@ export function facadeTex(seed) {
  * Returns { map, alpha }: slightly different tints per pane, and blinds pulled down to different heights
  * (blinds are nearly opaque, clear glass stays see-through).
  */
-export function glassPaneTex(seed) {
+export function glassPaneTex(seed, blinds = true) {
   const r = rng(seed), cols = 8, W = 512, H = 128, cw = W / cols;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const a = document.createElement('canvas'); a.width = W; a.height = H;
@@ -87,7 +87,7 @@ export function glassPaneTex(seed) {
     const v = .9 + r() * .18, x = i * cw;
     g.fillStyle = `rgb(${172 * v | 0},${204 * v | 0},${222 * v | 0})`; g.fillRect(x, 0, cw, H);
     const al = 55 + r() * 25 | 0; ga.fillStyle = `rgb(${al},${al},${al})`; ga.fillRect(x, 0, cw, H);
-    if (r() < .38) {                                   // blind, from the top down
+    if (blinds && r() < .38) {                         // blind, from the top down
       const d = H * (.15 + r() * .65);
       g.fillStyle = r() < .5 ? '#ddd3c2' : '#c9c3b8'; g.fillRect(x + 2, 0, cw - 4, d);
       ga.fillStyle = 'rgb(225,225,225)'; ga.fillRect(x + 2, 0, cw - 4, d);

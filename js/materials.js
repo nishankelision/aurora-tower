@@ -13,7 +13,10 @@ export function registerEnv(mat, intensity) {
 }
 export function setEnvironment(tex, rot, mul = 1) {
   envState.tex = tex; envState.rot = rot; envState.mul = mul;
-  registry.forEach((base, m) => { m.envMap = tex; m.envMapIntensity = base * mul; if ('envMapRotation' in m) m.envMapRotation.set(0, rot, 0); m.needsUpdate = true; });
+  registry.forEach((base, m) => {
+    if (!m.envMap) m.needsUpdate = true;          // only the very first sky changes the shader; later swaps are just a texture
+    m.envMap = tex; m.envMapIntensity = base * mul; if ('envMapRotation' in m) m.envMapRotation.set(0, rot, 0);
+  });
 }
 
 export function makeMaterials(env) {

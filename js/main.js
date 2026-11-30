@@ -52,12 +52,32 @@ scene.add(hemi, sun, sun.target, rim);
 const P = { sky: 0, models: 0, shrubs: 0 };           // loading progress, 0..1 each
 const M = makeMaterials(null);
 const cityMats = buildSurroundings(scene, M);
-const { glow: floorGlow, beacon, glazing } = buildTower(scene, M);
+const { glow: floorGlow, beacon, glazing, litByFloor, clearPane } = buildTower(scene, M);
 const { group: interior, lights: interiorLights, windowLights, ready: modelsReady } = buildInterior(M, f => { P.models = f; });
-interior.visible = false; scene.add(interior);
+// the apartment and its lights stay in the scene the whole time (moved to whichever floor you pick):
+// showing/hiding them would change the light count and force every shader in the scene to recompile.
+interior.position.y = floorY(ACTIVE); scene.add(interior);
 const shrubsReady = addShrubs(scene).catch(e => console.warn('shrubs', e)).then(() => { P.shrubs = 1; });
 let modelsDone = false;
-modelsReady.then(() => { P.models = 1; modelsDone = true; });
+const roomsReady = modelsReady.then(() => { P.models = 1; return warmUp(); }).then(() => { modelsDone = true; });
+
+// compile the apartment's shaders and upload its textures to the GPU ahead of time,
+// a few at a time, so pressing "Enter" doesn't freeze while the browser does it all at once
+async function warmUp() {
+  try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch (e) { console.warn('compileAsync', e); }
+  const texs = new Set();
+  interior.traverse(o => {
+    if (!o.isMesh) return;
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap', 'emissiveMap']) if (m[k]) texs.add(m[k]);
+    });
+  });
+  const list = [...texs];
+  for (let i = 0; i < list.length; i += 4) {
+    list.slice(i, i + 4).forEach(t => renderer.initTexture(t));
+    await new Promise(r => setTimeout(r, 16));
+  }
+}
 
 const themes = createThemes({ renderer, scene, hemi, sun, rim, cityMats, interiorLights, windowLights, target: SUN_TARGET,
   glowMat: M.warmGlow, bindLit: [M.lit1, M.lit2, M.lit3], onProgress: f => { P.sky = f; } });
@@ -224,8 +244,16 @@ const toLiving = on => $('to-living').classList.toggle('on', on);
 // the visited floor gets plain clear glass (no blinds in the way of the camera)
 let clearedFloor = null;
 function clearGlass(n) {
-  if (clearedFloor) { const g = glazing[clearedFloor - 1]; g.material = g.userData.paneMat; clearedFloor = null; }
-  if (n) { const g = glazing[n - 1]; g.userData.paneMat = g.material; g.material = M.glass; clearedFloor = n; }
+  if (clearedFloor) {
+    const g = glazing[clearedFloor - 1]; g.material = g.userData.paneMat;
+    if (clearedFloor !== ACTIVE) litByFloor[clearedFloor].forEach(p => { p.visible = true; });
+    clearedFloor = null;
+  }
+  if (n) {
+    const g = glazing[n - 1]; g.userData.paneMat = g.material; g.material = clearPane;
+    litByFloor[n].forEach(p => { p.visible = false; });           // the glowing "someone's home" panels would sit inside the room
+    clearedFloor = n;
+  }
 }
 
 // ---- the flow ----
@@ -235,10 +263,10 @@ async function fly() {
   activeFloor = current;
   if (!modelsDone) {                              // rooms still downloading: wait here, with feedback
     const btn = $('enter'), label = btn.textContent; btn.textContent = 'Loading rooms…'; btn.disabled = true;
-    await modelsReady; btn.textContent = label; btn.disabled = false;
+    await roomsReady; btn.textContent = label; btn.disabled = false;
   }
   const { y0, eye } = buildPoses(activeFloor);
-  interior.position.y = y0; interior.visible = true;
+  interior.position.y = y0;
   clearGlass(activeFloor);
   spotAnchor = { 'spot-in': V(0, eye - .3, 4.2), 'spot-bagno': V(2.9, eye - .3, -4.0), 'spot-letto': V(2.9, eye - .3, 3.0) };
   gsap.to('#panel', { opacity: 0, duration: .4, onComplete: () => { $('panel').style.pointerEvents = 'none'; } });
@@ -288,7 +316,7 @@ $('back').addEventListener('click', async () => {
   const dur = 2.4 + (path.length - 1) * .9;
   gsap.delayedCall(dur * .45, () => finale(dur * .55));
   await travel(path, dur, 'sine.inOut');
-  interior.visible = false; clearGlass(null);
+  clearGlass(null);
   state = 'end'; busy = false;
   $('back').classList.remove('on'); $('restart').classList.add('on');
 });
@@ -361,10 +389,12 @@ const shown = { v: 0 }; let allLoaded = false, revealed = false; const t0 = perf
 skyReady.then(() => { allLoaded = true; });          // reveal as soon as the tower and its sky are ready
 function pumpLoader() {
   if (revealed) return;
-  const target = P.sky * 100;
-  shown.v += (Math.min(target, allLoaded ? 100 : 99) - shown.v) * .1;
+  // time-based easing, so a slow first frame never holds the loader back
+  const now = performance.now(), dt = Math.min(.25, (now - (pumpLoader.last || now)) / 1000); pumpLoader.last = now;
+  const target = allLoaded ? 100 : Math.min(99, P.sky * 100);
+  shown.v += (target - shown.v) * Math.min(1, dt * 8);
   $('pct').textContent = Math.min(100, Math.round(shown.v));
-  if (allLoaded && shown.v > 99.4 && performance.now() - t0 > 600) {
+  if (allLoaded && now - t0 > 600) {
     revealed = true; $('pct').textContent = 100;
     setTimeout(() => {
       $('loader').classList.add('out'); $('veil').style.opacity = 0;
