@@ -96,21 +96,25 @@ export function createThemes(ctx) {
     setEnvironment(L.env, L.rot, L.mul);
   };
 
-  // ---- load the three skies ----
-  const progress = {}; const report = () => ctx.onProgress && ctx.onProgress(Object.values(progress).reduce((a, b) => a + b, 0) / ORDER.length);
-  const ready = Promise.all(ORDER.map(async name => {
-    const t = THEMES[name]; progress[name] = 0;
-    const tex = await new RGBELoader().loadAsync(`assets/hdri/${t.hdr}.hdr`, e => { if (e.total) { progress[name] = e.loaded / e.total * .9; report(); } });
-    tex.mapping = THREE.EquirectangularReflectionMapping;
-    const s = findSun(tex);
-    const el = t.fixedEl ?? Math.max(.15, Math.min(1.2, s.el));
-    // rotate the sky so its sun sits at the azimuth this look wants (in front of the tower's face)
-    const rot = s.az - t.sunAz;
-    loaded[name] = { mul: t.envMul, bg: tex, env: pmrem.fromEquirectangular(tex).texture, rot, vec: sunVec(t, el, t.sunAz) };
-    progress[name] = 1; report();
-  })).then(() => {
+  // ---- skies load on demand: the current one first, the others later in the background ----
+  const pending = {};
+  function loadSky(name, onPct) {
+    if (!pending[name]) pending[name] = (async () => {
+      const t = THEMES[name];
+      const tex = await new RGBELoader().loadAsync(`assets/hdri/${t.hdr}.hdr`, e => { if (onPct && e.total) onPct(e.loaded / e.total); });
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      const s = findSun(tex);
+      const el = t.fixedEl ?? Math.max(.15, Math.min(1.2, s.el));
+      // rotate the sky so its sun sits at the azimuth this look wants (in front of the tower's face)
+      const rot = s.az - t.sunAz;
+      loaded[name] = { mul: t.envMul, bg: tex, env: pmrem.fromEquirectangular(tex).texture, rot, vec: sunVec(t, el, t.sunAz) };
+    })();
+    return pending[name];
+  }
+  const report = f => ctx.onProgress && ctx.onProgress(f);
+  const ready = loadSky(state.name, f => report(f * .95)).then(() => {
     state.from = state.to = flat(THEMES[state.name], state.name);
-    showSky(state.name); apply(1);
+    showSky(state.name); apply(1); report(1);
   });
 
   // initial state before the skies arrive (so apply() can run if called early)
@@ -121,14 +125,20 @@ export function createThemes(ctx) {
 
   const o = { k: 1 };
   function set(next, instant = false) {
-    if (next === state.name || !loaded[next]) return;
+    if (next === state.name) return Promise.resolve();
+    if (!loaded[next]) return loadSky(next).then(() => set(next, instant));     // first visit to this look: fetch its sky
     state.from = { fogColor: live.fogColor.clone(), hemiSky: live.hemiSky.clone(), hemiGround: live.hemiGround.clone(),
                    sunColor: live.sunColor.clone(), glowColor: live.glowColor.clone(), windowColor: live.windowColor.clone(), n: { ...live.n } };
     state.to = flat(THEMES[next], next); state.name = next;
-    if (instant) { showSky(next); apply(1); return; }
+    if (instant) { showSky(next); apply(1); return Promise.resolve(); }
     o.k = 0; gsap.killTweensOf(o); gsap.killTweensOf(fade);
     gsap.to(fade, { opacity: .9, duration: .5, ease: 'power1.in', onComplete: () => { showSky(next); gsap.to(fade, { opacity: 0, duration: .7, ease: 'power1.out' }); } });
     gsap.to(o, { k: 1, duration: 1.4, ease: 'power2.inOut', onUpdate: () => apply(o.k), onComplete: () => apply(1) });
+    return Promise.resolve();
   }
-  return { set, next() { const nx = ORDER[(ORDER.indexOf(state.name) + 1) % ORDER.length]; set(nx); return nx; }, get name() { return state.name; }, ready };
+  /** move to the next look; resolves with its name once the transition has started */
+  function next() { const nx = ORDER[(ORDER.indexOf(state.name) + 1) % ORDER.length]; return set(nx).then(() => nx); }
+  /** fetch the other skies quietly so later switches are instant */
+  const prefetch = () => ORDER.forEach(n => loadSky(n).catch(() => {}));
+  return { set, next, prefetch, get name() { return state.name; }, ready };
 }

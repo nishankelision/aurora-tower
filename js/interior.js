@@ -51,7 +51,7 @@ export function buildInterior(M, onProgress = () => {}) {
     model('dining_chair_02',     { x: .4 + dx, z: 2.4 + dz, h: .9, ry });
   model('modern_ceiling_lamp_01',{ x: .4, z: 2.4, y: ceil - .38, w: .5, cast: false });
   // plants
-  model('potted_plant_01',       { x: -7.2, z: 5.9, h: 1.7 });
+  model('potted_plant_02',       { x: -7.2, z: 5.9, h: 1.6, ry: 1.3 });
   model('potted_plant_02',       { x: -7.3, z: -2.2, h: 1.0 });
   model('potted_plant_02',       { x: 2.2,  z: 7.3, h: .9 });
   model('potted_plant_02',       { x: 7.3,  z: 7.2, h: 1.1 });

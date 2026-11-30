@@ -10,6 +10,7 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 import { makeMaterials } from './materials.js';
 import { buildSurroundings, buildTower, addShrubs } from './tower.js';
 import { buildInterior } from './interior.js';
+import { startModelDownloads } from './models.js';
 import { THEMES, createThemes } from './themes.js';
 
 /* ------------------------------------------------------------------ *
@@ -55,12 +56,21 @@ const { glow: floorGlow, beacon, glazing } = buildTower(scene, M);
 const { group: interior, lights: interiorLights, windowLights, ready: modelsReady } = buildInterior(M, f => { P.models = f; });
 interior.visible = false; scene.add(interior);
 const shrubsReady = addShrubs(scene).catch(e => console.warn('shrubs', e)).then(() => { P.shrubs = 1; });
-modelsReady.then(() => { P.models = 1; });
+let modelsDone = false;
+modelsReady.then(() => { P.models = 1; modelsDone = true; });
 
 const themes = createThemes({ renderer, scene, hemi, sun, rim, cityMats, interiorLights, windowLights, target: SUN_TARGET,
   glowMat: M.warmGlow, bindLit: [M.lit1, M.lit2, M.lit3], onProgress: f => { P.sky = f; } });
 const skyReady = themes.ready.catch(e => console.warn('sky', e));
-$('theme').addEventListener('click', () => { const k = themes.next(); $('theme').textContent = THEMES[k].label; });
+let switching = false;
+$('theme').addEventListener('click', async () => {
+  if (switching) return; switching = true;
+  const btn = $('theme'), label = btn.textContent; btn.textContent = '… loading sky';
+  try { const k = await themes.next(); btn.textContent = THEMES[k].label; } catch (e) { btn.textContent = label; }
+  switching = false;
+});
+// first screen needs only the current sky: then fetch furniture + shrubs, then the other skies
+skyReady.then(() => { startModelDownloads(); modelsReady.then(() => themes.prefetch()); });
 
 // ---- post-processing: ambient occlusion → bloom → tone mapping ----
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
@@ -223,6 +233,10 @@ async function fly() {
   if (busy || state !== 'tower') return;
   busy = true; hovered = null;
   activeFloor = current;
+  if (!modelsDone) {                              // rooms still downloading: wait here, with feedback
+    const btn = $('enter'), label = btn.textContent; btn.textContent = 'Loading rooms…'; btn.disabled = true;
+    await modelsReady; btn.textContent = label; btn.disabled = false;
+  }
   const { y0, eye } = buildPoses(activeFloor);
   interior.position.y = y0; interior.visible = true;
   clearGlass(activeFloor);
@@ -344,13 +358,13 @@ function frame() {
 // ---- loader: real progress (sky images + furniture models), then lifts away and hands over the tower ----
 state = 'loading';
 const shown = { v: 0 }; let allLoaded = false, revealed = false; const t0 = performance.now();
-Promise.all([skyReady, modelsReady, shrubsReady]).then(() => { allLoaded = true; });
+skyReady.then(() => { allLoaded = true; });          // reveal as soon as the tower and its sky are ready
 function pumpLoader() {
   if (revealed) return;
-  const target = (P.sky * .5 + P.models * .35 + P.shrubs * .15) * 100;
+  const target = P.sky * 100;
   shown.v += (Math.min(target, allLoaded ? 100 : 99) - shown.v) * .1;
   $('pct').textContent = Math.min(100, Math.round(shown.v));
-  if (allLoaded && shown.v > 99.4 && performance.now() - t0 > 1200) {
+  if (allLoaded && shown.v > 99.4 && performance.now() - t0 > 600) {
     revealed = true; $('pct').textContent = 100;
     setTimeout(() => {
       $('loader').classList.add('out'); $('veil').style.opacity = 0;

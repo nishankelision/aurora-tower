@@ -5,8 +5,11 @@ import { registerEnv } from './materials.js';
 /* Poly Haven (CC0) glTF models in assets/models */
 const loader = new GLTFLoader();
 const cache = new Map();
+// downloads start only once the first screen is ready (main.js opens the gate)
+let openGate; const gate = new Promise(r => { openGate = r; });
+export const startModelDownloads = () => openGate();
 export const loadModel = (id, onDone) => {
-  if (!cache.has(id)) cache.set(id, loader.loadAsync(`assets/models/${id}/${id}.gltf`).then(g => g.scene));
+  if (!cache.has(id)) cache.set(id, gate.then(() => loader.loadAsync(`assets/models/${id}/${id}.gltf`)).then(g => g.scene));
   const p = cache.get(id); if (onDone) p.then(onDone, onDone); return p;
 };
 
