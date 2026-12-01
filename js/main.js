@@ -40,7 +40,8 @@ const SUN_TARGET = new THREE.Vector3(0, 37, 0);
 const sun = new THREE.DirectionalLight(0xffd7a6, 3.0);
 sun.position.set(108, 97, 84); sun.target.position.copy(SUN_TARGET);
 sun.castShadow = true;
-const LOW = /[?&]q=low/.test(location.search);          // ?q=low : no AO / bloom, smaller shadows
+// options work as ?q=low / ?sharp or as #low / #sharp (artifact links only pass a plain #name)
+const LOW = /[?&]q=low/.test(location.search) || location.hash === '#low';   // no AO / bloom, smaller shadows
 sun.shadow.mapSize.set(LOW ? 2048 : 4096, LOW ? 2048 : 4096);
 Object.assign(sun.shadow.camera, { left: -85, right: 85, top: 85, bottom: -85, near: 10, far: 330 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
@@ -355,7 +356,7 @@ addEventListener('resize', resize); resize();
 const PR_MAX = Math.min(devicePixelRatio, 2), PR_MIN = Math.max(.6, PR_MAX * .5);
 let pr = PR_MAX, fpsAvg = 60, lastFrame = performance.now(), lastChange = 0;
 function setPR(v) { pr = v; renderer.setPixelRatio(pr); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); }
-const FIXED_RES = /[?&]sharp/.test(location.search);   // ?sharp : always full resolution (screenshots, presentations)
+const FIXED_RES = /[?&]sharp/.test(location.search) || location.hash === '#sharp';   // always full resolution (screenshots, presentations)
 function adapt(now) {
   if (FIXED_RES) return;
   const dt = now - lastFrame; lastFrame = now;

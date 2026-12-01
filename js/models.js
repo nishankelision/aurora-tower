@@ -10,7 +10,9 @@ const cache = new Map();
 let openGate; const gate = new Promise(r => { openGate = r; });
 export const startModelDownloads = () => openGate();
 export const loadModel = (id, onDone) => {
-  if (!cache.has(id)) cache.set(id, gate.then(() => loader.loadAsync(`assets/models/${id}/${id}.glb`)).then(g => g.scene));
+  // window.AURORA_EMBEDDED (set by the Claude-artifact build): models are JSON glTF with embedded data, since .glb isn't served there
+  const url = window.AURORA_EMBEDDED ? `assets/models/${id}/${id}.json` : `assets/models/${id}/${id}.glb`;
+  if (!cache.has(id)) cache.set(id, gate.then(() => loader.loadAsync(url)).then(g => g.scene));
   const p = cache.get(id); if (onDone) p.then(onDone, onDone); return p;
 };
 

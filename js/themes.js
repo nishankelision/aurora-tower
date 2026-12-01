@@ -29,6 +29,18 @@ export const ORDER = ['dusk', 'day', 'night'];
 const C = h => new THREE.Color(h);
 const sunVec = (t, el, az) => new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
 
+/** Claude-artifact build: the .hdr bytes arrive base64-wrapped in JSON (artifacts don't serve .hdr) */
+async function loadEmbeddedHDR(url, onPct) {
+  const res = await fetch(url); const { hdr } = await res.json(); if (onPct) onPct(.9);
+  const bin = atob(hdr), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const d = new RGBELoader().parse(bytes.buffer);
+  const tex = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat, d.type);
+  tex.colorSpace = THREE.LinearSRGBColorSpace; tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false; tex.flipY = true; tex.needsUpdate = true;
+  return tex;
+}
+
 /** direction (azimuth, elevation) of the brightest HDRI pixel */
 function findSun(tex) {
   const { data, width, height } = tex.image, half = data instanceof Uint16Array;
@@ -101,7 +113,8 @@ export function createThemes(ctx) {
   function loadSky(name, onPct) {
     if (!pending[name]) pending[name] = (async () => {
       const t = THEMES[name];
-      const tex = await new RGBELoader().loadAsync(`assets/hdri/${t.hdr}.hdr`, e => { if (onPct && e.total) onPct(e.loaded / e.total); });
+      const tex = window.AURORA_EMBEDDED ? await loadEmbeddedHDR(`assets/hdri/${t.hdr}.json`, onPct)
+        : await new RGBELoader().loadAsync(`assets/hdri/${t.hdr}.hdr`, e => { if (onPct && e.total) onPct(e.loaded / e.total); });
       tex.mapping = THREE.EquirectangularReflectionMapping;
       const s = findSun(tex);
       const el = t.fixedEl ?? Math.max(.15, Math.min(1.2, s.el));
