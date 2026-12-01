@@ -349,9 +349,27 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
+// ---- adaptive resolution: on a GPU that can't keep up, render fewer pixels instead of switching effects off.
+// Lighting, shadows, reflections and AO all stay; the image just gets slightly softer while it's needed.
+// On a capable machine the frame rate stays high and this never changes anything.
+const PR_MAX = Math.min(devicePixelRatio, 2), PR_MIN = Math.max(.6, PR_MAX * .5);
+let pr = PR_MAX, fpsAvg = 60, lastFrame = performance.now(), lastChange = 0;
+function setPR(v) { pr = v; renderer.setPixelRatio(pr); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); }
+const FIXED_RES = /[?&]sharp/.test(location.search);   // ?sharp : always full resolution (screenshots, presentations)
+function adapt(now) {
+  if (FIXED_RES) return;
+  const dt = now - lastFrame; lastFrame = now;
+  if (dt <= 0 || dt > 500) return;                       // ignore tab switches and one-off stalls
+  fpsAvg += (1000 / dt - fpsAvg) * .05;
+  if (!revealed || now - lastChange < 2000) return;
+  if (fpsAvg < 38 && pr > PR_MIN)      { setPR(Math.max(PR_MIN, pr * .85)); lastChange = now; }
+  else if (fpsAvg > 56 && pr < PR_MAX) { setPR(Math.min(PR_MAX, pr / .85)); lastChange = now; }
+}
+
 const clock = new THREE.Clock();
 const labelPt = V(W / 2 + .6, 0, D / 2);
 function frame() {
+  adapt(performance.now());
   const t = clock.getElapsedTime();
   beacon.material.color.setHex(Math.sin(t * 3) > 0 ? 0xff3b30 : 0x4a1410);
   if (state === 'tower' || state === 'loading') {
