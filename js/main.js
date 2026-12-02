@@ -426,3 +426,11 @@ function pumpLoader() {
 requestAnimationFrame(frame);
 
 window.__aurora = { camera, scene, themes, get state() { return state; } };
+
+// ?export: save the scene and camera moves for the offline (Blender) render — see js/export.js
+if (/[?&]export/.test(location.search) || location.hash === '#export') {
+  roomsReady.then(() => shrubsReady).then(() => import('./export.js')).then(m => m.run({
+    scene, themes, sun, sunTarget: SUN_TARGET, floorGlow, glazing, clearGlass, PATH,
+    buildPoses: n => { buildPoses(n); return POSES; },
+  }));
+}

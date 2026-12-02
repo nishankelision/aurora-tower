@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AURORA · Find your floor</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1118'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M16 9v14' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
-<meta name="description" content="An interactive 3D tower: pick a floor, fly in through the glass and see the view.">
+<meta name="description" content="Pick a floor of the AURORA tower, fly in through the glass and walk the show apartment.">
 <link rel="stylesheet" href="css/style.css">
-<script type="importmap">
-{ "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-} }
-</script>
+<link rel="stylesheet" href="css/video.css">
+<link rel="preload" as="image" href="media/tower.jpg">
 </head>
 <body class="loading">
 
-<canvas id="gl"></canvas>
+<div class="stage" id="stage">
+  <img class="still" id="still" src="media/tower.jpg" alt="">
+  <video class="vid" id="vid" muted playsinline preload="auto"></video>
+  <svg class="floors" id="floors" aria-label="Tower floors"><g id="floors-g"></g></svg>
+</div>
 
 <header class="bar">
   <div class="left">
@@ -29,28 +29,26 @@
 
 <aside class="panel glass" id="panel">
   <h1>Find<br>your floor</h1>
-  <p class="lead">Hover the tower to preview each level, then step inside for a look around.</p>
+  <p class="lead">Hover the tower to preview each level, then step inside the show apartment.</p>
   <div class="level"><small>Level</small><span class="num" id="num">15</span></div>
   <div class="unit" id="unit">3-bed residence with study</div>
   <div class="meta" id="meta"></div>
   <button class="enter pill btn-blue" id="enter">Enter level 15</button>
 </aside>
 
-<!-- floor tag that follows the hovered floor -->
 <div class="ftag" id="ftag"><i></i><b id="ftag-n">15</b></div>
 
-<div class="caption glass" id="cap-esterno"><small>AURORA</small><h2 class="lvl">Level 15</h2></div>
-<div class="caption glass" id="cap-interno"><small class="lvl">Level 15</small><h2>Living Room</h2></div>
-<div class="caption glass" id="cap-bagno"><small class="lvl">Level 15</small><h2>Bathroom</h2></div>
-
-<div class="caption glass" id="cap-letto"><small class="lvl">Level 15</small><h2>Bedroom</h2></div>
+<div class="caption glass" id="cap-esterno"><small>AURORA</small><h2>Level 15</h2></div>
+<div class="caption glass" id="cap-interno"><small>Level 15</small><h2>Living Room</h2></div>
+<div class="caption glass" id="cap-bagno"><small>Level 15</small><h2>Bathroom</h2></div>
+<div class="caption glass" id="cap-letto"><small>Level 15</small><h2>Bedroom</h2></div>
 
 <button class="spot pill glass btn-blue" id="spot-in"><i></i><span>Living Room</span></button>
 <button class="spot pill glass btn-white" id="spot-bagno"><i></i><span>Bathroom</span></button>
 <button class="spot pill glass btn-white" id="spot-letto"><i></i><span>Bedroom</span></button>
 
 <button class="tolive pill glass btn-white" id="to-living">← Living Room</button>
-<button class="theme pill glass" id="theme" aria-label="Change time of day">🌇 Dusk</button>
+<a class="live-link pill glass" id="live-link" href="live.html">Explore in real-time 3D</a>
 
 <div class="finale" id="finale"><div><h3 id="finale-logo">AURORA</h3><p id="finale-sub">DUBAI MARINA</p></div></div>
 
@@ -63,6 +61,6 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/video.js"></script>
 </body>
 </html>
